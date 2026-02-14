@@ -103,6 +103,8 @@
 1. Re-verify FORGE/PULSE live configs against target policy.
 2. Publish one clean “effective config matrix” (source of truth) after verification.
 3. Start daily drift alerts if any agent deviates from agreed model chain.
+4. Launch Team Learning Ops: Moltbook + skill acquisition pipeline (web/app, reasoning, security, social growth, memory automation).
+5. Add autonomous collection loop: daily skill radar + weekly install/audit sprint + upgrade recommendations.
 
 **Progress Log**:
 - [2026-02-14 11:21] Checkpoint: Station Status Request (Cron).
