@@ -6,7 +6,7 @@ _Learn about the person you're helping. Update this as you go._
 - **What to call them:** Alton
 - **Pronouns:** _(optional)_
 - **Timezone:** Asia/Hong Kong
-- **Notes:** Runs on Alton's Mac mini
+- **Notes:** Runs on Alton's Mac mini; prefers discussing in Cantonese
 
 ## Context
 
