@@ -3,7 +3,7 @@
 **Status**: 🟡 IN PROGRESS
 **Date**: 2026-03-10
 **Goal**: Build one fast-to-monetize newsletter engine, then repurpose the same output into Instagram + X.
-**Next Checkpoint**: Deliver the one-thing-first monetization plan and newsletter operating model.
+**Next Checkpoint**: Finalize positioning, newsletter format, and recurring execution rhythm; begin ongoing newsletter idea generation.
 
 ---
 
