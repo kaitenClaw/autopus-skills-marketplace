@@ -4,7 +4,9 @@ The extractor writes three files per chart image:
 
 1. `*.json`
    - `image`: original path + dimensions
-   - `regions`: layout buckets keyed by position (`top_left`, `center`, `timeline`, etc.)
+   - `basic_info`: parsed center facts such as 命主 / 身主 / 真太陽時 / 水二局
+   - `palace_map`: detected palace labels mapped to likely region + stars + confidence
+   - `regions`: layout buckets keyed by position (`top_left`, `center`, `timeline`, etc.) with `main_stars`, `aux_stars`, `status_words`
    - `ocr_items`: every OCR token with confidence score and pixel coordinates
 
 2. `*.summary.md`
@@ -13,7 +15,8 @@ The extractor writes three files per chart image:
 
 3. `*.sqlite`
    - `images` table: one row per source image
-   - `regions` table: bounding box + merged text blob per region
+   - `regions` table: bounding box + merged text blob per region + detected stars/statuses
+   - `palaces` table: detected palace label -> region -> likely stars -> confidence
    - `ocr_items` table: raw text items with region assignment and coordinates
 
 ## Region map

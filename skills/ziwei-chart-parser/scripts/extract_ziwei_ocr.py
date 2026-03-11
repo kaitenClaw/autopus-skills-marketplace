@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 import argparse
 import json
-import math
+import re
 import sqlite3
-import sys
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -16,6 +15,55 @@ except ImportError as e:
     raise SystemExit(
         "Missing dependency: rapidocr_onnxruntime. Run scripts/setup_env.sh first."
     ) from e
+
+PALACE_LABELS = ["命宮", "兄弟", "夫妻", "子女", "財帛", "疾厄", "遷移", "交友", "官祿", "田宅", "福德", "父母"]
+MAIN_STARS = [
+    "紫微", "天機", "太陽", "武曲", "天同", "廉貞", "天府", "太陰", "貪狼", "巨門", "天相", "天梁", "七殺", "破軍"
+]
+AUX_STARS = [
+    "文昌", "文曲", "左輔", "右弼", "天魁", "天鉞", "祿存", "擎羊", "陀羅", "火星", "鈴星", "地空", "地劫", "天馬",
+    "紅鸞", "天喜", "天姚", "天刑", "天月", "天哭", "天虛", "天福", "天官", "天才", "天壽", "恩光", "天貴", "台輔", "封誥",
+    "龍池", "鳳閣", "三台", "八座", "解神", "截空", "旬空", "空劫", "孤辰", "寡宿", "華蓋", "咸池", "天德", "月德", "天巫",
+    "天德", "月煞", "天傷", "天使", "破碎", "蜚廉", "陰煞", "天廚", "將星", "攀鞍", "博士", "力士", "青龍", "小耗", "大耗",
+    "官符", "白虎", "伏兵", "息神", "吊客", "病符", "劫煞", "災煞", "指背", "咸池", "龍德", "天德", "月德"
+]
+STATUS_WORDS = ["廟", "旺", "陷", "平", "利", "得", "不", "閑", "廢"]
+STAR_HINTS = {
+    "紫破": ["紫微", "破軍"],
+    "武七": ["武曲", "七殺"],
+    "廉貪": ["廉貞", "貪狼"],
+    "巨門": ["巨門"],
+    "巨天": ["巨門", "天同"],
+    "同梁": ["天同", "天梁"],
+    "機梁": ["天機", "天梁"],
+    "陽梁": ["太陽", "天梁"],
+    "太陽": ["太陽"],
+    "天府": ["天府"],
+}
+COMMON_FIXES = {
+    "专业版": "專業版",
+    "文墨天机": "文墨天機",
+    "钟": "鐘",
+    "时": "時",
+    "太阳": "太陽",
+    "农历": "農曆",
+    "阳男": "陽男",
+    "阴男": "陰男",
+    "阳女": "陽女",
+    "阴女": "陰女",
+    "真太阳时": "真太陽時",
+    "钟表时间": "鐘錶時間",
+    "节气": "節氣",
+    "四柱": "四柱",
+    "龙": "龍",
+    "凤": "鳳",
+    "阴": "陰",
+    "阳": "陽",
+    "贪": "貪",
+    "禄": "祿",
+    "门": "門",
+    "乡": "卯",  # common OCR confusion in charts is handled later if exact token used
+}
 
 
 @dataclass
@@ -60,7 +108,7 @@ def build_regions(width: int, height: int) -> List[Region]:
     col = chart_w / 4
     row = chart_h / 4
 
-    regions = [
+    return [
         Region("header", "meta", 0, 0, width, chart_top),
         Region("timeline", "timeline", 0, chart_bottom, width, height),
         Region("top_left", "palace_slot", chart_left, chart_top, chart_left + col, chart_top + row),
@@ -77,7 +125,6 @@ def build_regions(width: int, height: int) -> List[Region]:
         Region("bottom_mid_right", "palace_slot", chart_left + 2 * col, chart_top + 3 * row, chart_left + 3 * col, chart_bottom),
         Region("bottom_right", "palace_slot", chart_left + 3 * col, chart_top + 3 * row, chart_right, chart_bottom),
     ]
-    return regions
 
 
 def find_region(cx: float, cy: float, regions: List[Region]) -> str:
@@ -88,7 +135,11 @@ def find_region(cx: float, cy: float, regions: List[Region]) -> str:
 
 
 def normalize_text(text: str) -> str:
-    return " ".join(text.replace("\n", " ").split())
+    text = " ".join(text.replace("\n", " ").split())
+    for old, new in COMMON_FIXES.items():
+        text = text.replace(old, new)
+    text = text.replace("《", "<").replace("》", ">")
+    return text
 
 
 def group_lines(items: List[OcrItem]) -> List[List[OcrItem]]:
@@ -113,16 +164,113 @@ def group_lines(items: List[OcrItem]) -> List[List[OcrItem]]:
     return lines
 
 
+def sanitize_for_matching(text: str) -> str:
+    text = normalize_text(text)
+    return re.sub(r"[^\u4e00-\u9fff0-9A-Za-z]+", "", text)
+
+
+def find_terms(text: str, lexicon: List[str]) -> List[str]:
+    compact = sanitize_for_matching(text)
+    found: List[str] = []
+    for term in sorted(set(lexicon), key=len, reverse=True):
+        if term in compact and term not in found:
+            found.append(term)
+    return found
+
+
 def pick_label(lines: List[str]) -> Optional[str]:
-    palace_keywords = ["命宮", "兄弟", "夫妻", "子女", "財帛", "疾厄", "遷移", "交友", "官祿", "田宅", "福德", "父母"]
+    labels = []
     for line in lines:
-        for kw in palace_keywords:
-            if kw in line:
-                return kw
-    return None
+        labels.extend(find_terms(line, PALACE_LABELS))
+    return labels[0] if labels else None
 
 
-def save_sqlite(db_path: Path, image_path: Path, width: int, height: int, regions: List[Region], items: List[OcrItem], summaries: Dict[str, Dict]):
+def extract_basic_info(lines: List[str]) -> Dict[str, Optional[str]]:
+    blob = "\n".join(lines)
+    compact = sanitize_for_matching(blob)
+
+    def grab(pattern: str) -> Optional[str]:
+        m = re.search(pattern, compact)
+        return m.group(1) if m else None
+
+    def normalize_dt(raw: Optional[str]) -> Optional[str]:
+        if not raw:
+            return None
+        digits = re.sub(r"[^0-9]", "", raw)
+        if len(digits) >= 12:
+            return f"{digits[0:4]}-{digits[4:6]}-{digits[6:8]} {digits[8:10]}:{digits[10:12]}"
+        return raw
+
+    name = grab(r"姓名([\u4e00-\u9fff*]{1,6})")
+    if name and any(token in name for token in ["陽男", "陰男", "陽女", "陰女", "真太陽時"]):
+        name = None
+
+    return {
+        "name": name,
+        "gender_and_elemental_group": grab(r"(陽男水二局|陰男水二局|陽女水二局|陰女水二局|陽男木三局|陰男木三局|陽女木三局|陰女木三局|陽男金四局|陰男金四局|陽女金四局|陰女金四局|陽男土五局|陰男土五局|陽女土五局|陰女土五局|陽男火六局|陰男火六局|陽女火六局|陰女火六局)"),
+        "true_solar_time": normalize_dt(grab(r"真太陽時([0-9]{8,12})")),
+        "clock_time": normalize_dt(grab(r"鐘[錶铱]時[間周閣]([0-9]{8,12})")),
+        "lunar_datetime": grab(r"[農晨]曆([丙丁戊己庚辛壬癸甲乙子丑寅卯辰巳午未申酉戌亥年月日時十初廿三四五六七八九]+)"),
+        "destiny_star": grab(r"命主([\u4e00-\u9fff]{2})"),
+        "body_star": grab(r"身主([\u4e00-\u9fff]{2})"),
+        "zi_dou": grab(r"子斗([\u4e00-\u9fff])"),
+        "bazi_start": grab(r"出生[後俊]([0-9年月天日]+)八字起運"),
+        "transforms": grab(r"自化[圓图]示([\u4e00-\u9fff一-龥0-9]+)"),
+    }
+
+
+def analyze_region_lines(lines: List[str]) -> Dict[str, object]:
+    labels: List[str] = []
+    main_stars: List[str] = []
+    aux_stars: List[str] = []
+    statuses: List[str] = []
+    for line in lines:
+        if "文墨天機" in line or "專業版" in line:
+            continue
+        compact = sanitize_for_matching(line)
+        for label in find_terms(line, PALACE_LABELS):
+            if label not in labels:
+                labels.append(label)
+        for star in find_terms(line, MAIN_STARS):
+            if star not in main_stars:
+                main_stars.append(star)
+        for hint, stars in STAR_HINTS.items():
+            if hint in compact:
+                for star in stars:
+                    if star not in main_stars:
+                        main_stars.append(star)
+        for star in find_terms(line, AUX_STARS):
+            if star not in aux_stars:
+                aux_stars.append(star)
+        for status in find_terms(line, STATUS_WORDS):
+            if status not in statuses:
+                statuses.append(status)
+    return {
+        "detected_palaces": labels,
+        "main_stars": main_stars,
+        "aux_stars": aux_stars,
+        "status_words": statuses,
+    }
+
+
+def infer_palace_map(region_summaries: Dict[str, Dict]) -> Dict[str, Dict[str, object]]:
+    palace_map: Dict[str, Dict[str, object]] = {}
+    for region_key, summary in region_summaries.items():
+        if summary["kind"] != "palace_slot":
+            continue
+        for palace in summary.get("analysis", {}).get("detected_palaces", []):
+            palace_map[palace] = {
+                "region": region_key,
+                "main_stars": summary["analysis"].get("main_stars", []),
+                "aux_stars": summary["analysis"].get("aux_stars", []),
+                "status_words": summary["analysis"].get("status_words", []),
+                "lines": summary.get("lines", []),
+                "confidence": "medium" if summary["analysis"].get("main_stars") else "low",
+            }
+    return palace_map
+
+
+def save_sqlite(db_path: Path, image_path: Path, width: int, height: int, regions: List[Region], items: List[OcrItem], summaries: Dict[str, Dict], palace_map: Dict[str, Dict[str, object]]):
     conn = sqlite3.connect(db_path)
     cur = conn.cursor()
     cur.executescript(
@@ -130,6 +278,7 @@ def save_sqlite(db_path: Path, image_path: Path, width: int, height: int, region
         DROP TABLE IF EXISTS images;
         DROP TABLE IF EXISTS regions;
         DROP TABLE IF EXISTS ocr_items;
+        DROP TABLE IF EXISTS palaces;
         CREATE TABLE images (
             id INTEGER PRIMARY KEY,
             path TEXT,
@@ -146,7 +295,10 @@ def save_sqlite(db_path: Path, image_path: Path, width: int, height: int, region
             top_px REAL,
             right_px REAL,
             bottom_px REAL,
-            text_blob TEXT
+            text_blob TEXT,
+            main_stars TEXT,
+            aux_stars TEXT,
+            status_words TEXT
         );
         CREATE TABLE ocr_items (
             id INTEGER PRIMARY KEY,
@@ -161,14 +313,26 @@ def save_sqlite(db_path: Path, image_path: Path, width: int, height: int, region
             right_px REAL,
             bottom_px REAL
         );
+        CREATE TABLE palaces (
+            id INTEGER PRIMARY KEY,
+            image_id INTEGER,
+            palace TEXT,
+            region_key TEXT,
+            confidence TEXT,
+            main_stars TEXT,
+            aux_stars TEXT,
+            status_words TEXT,
+            text_blob TEXT
+        );
         """
     )
     cur.execute("INSERT INTO images(path, width, height) VALUES (?, ?, ?)", (str(image_path), width, height))
     image_id = cur.lastrowid
     for region in regions:
         summary = summaries.get(region.key, {})
+        analysis = summary.get("analysis", {})
         cur.execute(
-            "INSERT INTO regions(image_id, region_key, kind, label, left_px, top_px, right_px, bottom_px, text_blob) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO regions(image_id, region_key, kind, label, left_px, top_px, right_px, bottom_px, text_blob, main_stars, aux_stars, status_words) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 image_id,
                 region.key,
@@ -179,6 +343,23 @@ def save_sqlite(db_path: Path, image_path: Path, width: int, height: int, region
                 region.right,
                 region.bottom,
                 "\n".join(summary.get("lines", [])),
+                json.dumps(analysis.get("main_stars", []), ensure_ascii=False),
+                json.dumps(analysis.get("aux_stars", []), ensure_ascii=False),
+                json.dumps(analysis.get("status_words", []), ensure_ascii=False),
+            ),
+        )
+    for palace, info in palace_map.items():
+        cur.execute(
+            "INSERT INTO palaces(image_id, palace, region_key, confidence, main_stars, aux_stars, status_words, text_blob) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                image_id,
+                palace,
+                info.get("region"),
+                info.get("confidence"),
+                json.dumps(info.get("main_stars", []), ensure_ascii=False),
+                json.dumps(info.get("aux_stars", []), ensure_ascii=False),
+                json.dumps(info.get("status_words", []), ensure_ascii=False),
+                "\n".join(info.get("lines", [])),
             ),
         )
     for item in items:
@@ -242,16 +423,23 @@ def main():
     for region in regions:
         r_items = region_items.get(region.key, [])
         lines = [" ".join(piece.text for piece in line) for line in group_lines(r_items)]
+        analysis = analyze_region_lines(lines)
         summaries[region.key] = {
             "kind": region.kind,
             "bounds": {"left": region.left, "top": region.top, "right": region.right, "bottom": region.bottom},
             "label": pick_label(lines),
             "line_count": len(lines),
             "lines": lines,
+            "analysis": analysis,
         }
+
+    basic_info = extract_basic_info(summaries.get("center", {}).get("lines", []))
+    palace_map = infer_palace_map(summaries)
 
     data = {
         "image": {"path": str(image_path), "width": width, "height": height},
+        "basic_info": basic_info,
+        "palace_map": palace_map,
         "regions": summaries,
         "ocr_items": [asdict(item) for item in sorted(items, key=lambda x: (x.region, x.cy, x.cx))],
     }
@@ -262,25 +450,48 @@ def main():
 
     json_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    parts = [f"# OCR summary for {image_path.name}", ""]
+    parts = [f"# OCR summary for {image_path.name}", "", "## Basic info"]
+    for k, v in basic_info.items():
+        parts.append(f"- {k}: {v}")
+    parts.append("")
+    parts.append("## Palace map")
+    if palace_map:
+        for palace, info in palace_map.items():
+            parts.append(f"### {palace}")
+            parts.append(f"- region: {info['region']}")
+            parts.append(f"- confidence: {info['confidence']}")
+            parts.append(f"- main_stars: {', '.join(info.get('main_stars', [])) or '(none detected)'}")
+            parts.append(f"- aux_stars: {', '.join(info.get('aux_stars', [])) or '(none detected)'}")
+            parts.append(f"- status_words: {', '.join(info.get('status_words', [])) or '(none detected)'}")
+            for line in info.get("lines", []):
+                parts.append(f"- {line}")
+            parts.append("")
+    else:
+        parts.append("- No palace labels were confidently detected.")
+        parts.append("")
+
     for region in regions:
         summary = summaries[region.key]
         parts.append(f"## {region.key} ({region.kind})")
         if summary.get("label"):
             parts.append(f"- detected_label: {summary['label']}")
         parts.append(f"- bounds_px: {summary['bounds']}")
+        parts.append(f"- main_stars: {', '.join(summary['analysis'].get('main_stars', [])) or '(none detected)'}")
+        parts.append(f"- aux_stars: {', '.join(summary['analysis'].get('aux_stars', [])) or '(none detected)'}")
+        parts.append(f"- status_words: {', '.join(summary['analysis'].get('status_words', [])) or '(none detected)'}")
         for line in summary["lines"]:
             parts.append(f"- {line}")
         parts.append("")
     summary_path.write_text("\n".join(parts), encoding="utf-8")
 
-    save_sqlite(db_path, image_path, width, height, regions, items, summaries)
+    save_sqlite(db_path, image_path, width, height, regions, items, summaries, palace_map)
 
     print(json.dumps({
         "json": str(json_path),
         "summary": str(summary_path),
         "sqlite": str(db_path),
         "ocr_item_count": len(items),
+        "palaces_detected": sorted(list(palace_map.keys())),
     }, ensure_ascii=False, indent=2))
 
 

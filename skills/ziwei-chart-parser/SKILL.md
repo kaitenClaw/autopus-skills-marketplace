@@ -16,7 +16,10 @@ Run OCR first. Do not guess star names, palace labels, or chart content from the
 3. Extract the chart:
    - `python skills/ziwei-chart-parser/scripts/extract_ziwei_ocr.py <image-path> --outdir tmp/ziwei-ocr`
 4. Read the generated `*.summary.md` first.
-5. Only then explain the chart in simple language.
+5. Use `basic_info`, `palace_map`, `main_stars`, and `aux_stars` from the JSON/summary as the analysis source.
+6. If a reference report exists, compare it:
+   - `python skills/ziwei-chart-parser/scripts/compare_reference_report.py <parsed-json> <report-text-file>`
+7. Only then explain the chart in simple language.
 
 ## Required workflow for every chart image
 
@@ -27,14 +30,17 @@ Run OCR first. Do not guess star names, palace labels, or chart content from the
    - If OCR is messy, say which regions are uncertain.
 3. **Structure**
    - Use the region layout (`top_left`, `center`, `timeline`, etc.) rather than freehand visual guesses.
+   - Prefer the parser's structured fields: `basic_info`, `palace_map`, `main_stars`, `aux_stars`, `status_words`.
    - If needed, query the SQLite file for exact tokens and coordinates.
-4. **Explain**
+4. **Cross-check**
+   - If the user provides a reference report or another system's output, compare star/palace claims before finalizing.
+5. **Explain**
    - Use plain Cantonese / plain Chinese.
    - Separate:
      - what the screenshot definitely shows
      - what is uncertain due to OCR quality
      - the interpretation
-5. **Never do**
+6. **Never do**
    - Never invent stars or palace labels that are not present in OCR output.
    - Never claim a region says something if it is not visible in the extracted text.
 
