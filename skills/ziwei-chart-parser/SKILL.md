@@ -13,19 +13,25 @@ Run OCR first. Do not guess star names, palace labels, or chart content from the
    - `bash skills/ziwei-chart-parser/scripts/setup_env.sh`
 2. Activate it:
    - `source .venvs/ziwei-chart-parser/bin/activate`
-3. Extract the chart:
-   - `python skills/ziwei-chart-parser/scripts/extract_ziwei_ocr.py <image-path> --outdir tmp/ziwei-ocr`
-4. Read the generated `*.summary.md` first.
-5. Use `basic_info`, `palace_map`, `main_stars`, and `aux_stars` from the JSON/summary as the analysis source.
-6. If a reference report exists, compare it:
+3. Archive the chart as a case folder first:
+   - `python skills/ziwei-chart-parser/scripts/build_chart_case.py <image-path> --cases-root tmp/ziwei-cases`
+4. This creates a per-chart folder named from name + birth time when available, plus:
+   - original image
+   - OCR json / summary / sqlite
+   - 12 palace crops
+   - center / header / timeline crops
+   - manifest.json
+5. Read the generated `*.summary.md` first.
+6. Use `basic_info`, `palace_map`, `main_stars`, and `aux_stars` from the JSON/summary as the analysis source.
+7. If a reference report exists, compare it:
    - `python skills/ziwei-chart-parser/scripts/compare_reference_report.py <parsed-json> <report-text-file>`
-7. Only then explain the chart in simple language.
+8. Only then explain the chart in simple language.
 
 ## Required workflow for every chart image
 
-1. **Extract**
-   - Run the OCR extractor on the image.
-2. **Verify**
+1. **Archive**
+   - Run the case builder first so every new chart gets its own folder, 12 palace crops, and structured OCR outputs.
+2. **Extract / Verify**
    - Read `summary.md` or `json` to confirm which text is actually present.
    - If OCR is messy, say which regions are uncertain.
 3. **Structure**

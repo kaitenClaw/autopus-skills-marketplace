@@ -1,6 +1,17 @@
 # Output format
 
-The extractor writes three files per chart image:
+The archive workflow writes a per-chart case folder per image.
+
+Typical contents:
+- original screenshot
+- `*.json`
+- `*.summary.md`
+- `*.sqlite`
+- `manifest.json`
+- `crops/01-...png` through `crops/12-...png`
+- extra crops for `center`, `header`, and `timeline`
+
+Inside that case folder, the extractor writes three core data files:
 
 1. `*.json`
    - `image`: original path + dimensions
