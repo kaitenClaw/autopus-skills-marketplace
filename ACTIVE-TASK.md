@@ -1,3 +1,12 @@
+# 🎯 ACTIVE TASK: Ziwei Chart OCR Skill
+**Owner**: KAITEN + Alton
+**Status**: 🟡 IN PROGRESS
+**Date**: 2026-03-11
+**Goal**: Build a reliable workflow that OCR-extracts 文墨天機 / 紫微斗數 chart screenshots, organizes text by position, and only then explains the chart in plain language.
+**Next Checkpoint**: Finish skill creation, test extractor on current chart image, and switch future chart reads to OCR-first mode.
+
+---
+
 # 🎯 ACTIVE TASK: KAITEN Newsletter Revenue Sprint
 **Owner**: KAITEN + Alton
 **Status**: 🟡 IN PROGRESS
