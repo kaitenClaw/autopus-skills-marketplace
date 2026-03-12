@@ -105,3 +105,30 @@ Replace absolute region mapping with anchor-based rotation logic. Keep fixed cel
 - Last-Seen: 2026-03-12
 
 ---
+
+## [LRN-20260312-002] correction
+
+**Logged**: 2026-03-12T14:58:00Z
+**Priority**: high
+**Status**: resolved
+**Area**: config
+
+### Summary
+Ziwei skill mis-classified 11:00 as 巳時 due to incorrect fixed true-solar-time offset for China cities.
+
+### Details
+User corrected output as "唔岩" with reference chart showing 1996-11-23 11:00 男 should be 午時, 水二局, 命主武曲, 子斗酉. Root cause: `getTrueSolarTimeIndex` applied a fixed `-4 minutes` offset for all China-region cities, pushing boundary times (11:00) into the previous 時辰.
+
+### Suggested Action
+Do not apply fixed minute offset for China-region cities; preserve boundary behavior and parse minute precision from inputs. Also support dotted date input (`1996.11.23`).
+
+### Metadata
+- Source: user_feedback
+- Related Files: skills/ziwei-destiny/skills/ziwei-destiny/index.js
+- Tags: ziwei, time-boundary, parser, correction
+
+### Resolution
+- **Resolved**: 2026-03-12T14:58:00Z
+- **Notes**: Updated parser to (1) remove fixed -4 minute adjustment for China cities, (2) parse HH:mm minutes, (3) accept dot-separated dates. Re-tested with `1996.11.23 11:00 男 香港` and got 午時/水二局/命主武曲/子斗酉.
+
+---
