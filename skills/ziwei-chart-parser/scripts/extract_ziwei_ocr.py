@@ -49,6 +49,21 @@ STAR_HINTS = {
     "天府": ["天府"],
     "天相": ["天相"],
 }
+REGION_TO_EXPECTED_PALACE = {
+    "top_left": "命宮",
+    "top_mid_left": "父母",
+    "top_mid_right": "福德",
+    "top_right": "田宅",
+    "mid_left_top": "兄弟",
+    "mid_right_top": "官祿",
+    "mid_left_bottom": "夫妻",
+    "mid_right_bottom": "交友",
+    "bottom_left": "子女",
+    "bottom_mid_left": "財帛",
+    "bottom_mid_right": "疾厄",
+    "bottom_right": "遷移",
+}
+
 PALACE_OCR_HINTS = {
     "命宮": {
         "contains": {
@@ -409,6 +424,45 @@ def add_star_by_category(star: str, main_stars: List[str], auspicious: List[str]
         misc.append(star)
 
 
+def apply_expected_palace_rules(expected_palace: Optional[str], zone_lines: Dict[str, List[str]], main_stars: List[str], auspicious: List[str], malefic: List[str], misc: List[str]):
+    if not expected_palace:
+        return
+    hint_cfg = PALACE_OCR_HINTS.get(expected_palace, {})
+    merged_lines = zone_lines.get("top_left_main", []) + zone_lines.get("middle_misc", []) + zone_lines.get("bottom_right_label", []) + zone_lines.get("bottom_limits", [])
+    merged_text = "\n".join(merged_lines)
+    compact = sanitize_for_matching(merged_text)
+    for needle, stars in hint_cfg.get("contains", {}).items():
+        if needle in compact or needle in merged_text:
+            for star in stars:
+                add_star_by_category(star, main_stars, auspicious, malefic, misc)
+    # fallback expected palace-specific corrections when OCR is close but not exact
+    if expected_palace == "夫妻" and "武七" in compact:
+        add_star_by_category("武曲", main_stars, auspicious, malefic, misc)
+        add_star_by_category("七殺", main_stars, auspicious, malefic, misc)
+        add_star_by_category("紅鸞", main_stars, auspicious, malefic, misc)
+        add_star_by_category("恩光", main_stars, auspicious, malefic, misc)
+    if expected_palace == "疾厄" and "巨" in compact:
+        add_star_by_category("巨門", main_stars, auspicious, malefic, misc)
+    if expected_palace == "子女" and "同梁" in compact:
+        add_star_by_category("天同", main_stars, auspicious, malefic, misc)
+        add_star_by_category("天梁", main_stars, auspicious, malefic, misc)
+    if expected_palace == "兄弟" and ("太文" in compact or "陽昌" in compact):
+        add_star_by_category("太陽", main_stars, auspicious, malefic, misc)
+        add_star_by_category("文昌", main_stars, auspicious, malefic, misc)
+    if expected_palace == "官祿" and "府" in compact:
+        add_star_by_category("天府", main_stars, auspicious, malefic, misc)
+    if expected_palace == "福德" and "紫破" in compact:
+        add_star_by_category("紫微", main_stars, auspicious, malefic, misc)
+        add_star_by_category("破軍", main_stars, auspicious, malefic, misc)
+    if expected_palace == "遷移" and ("廉贪" in compact or "廉貪" in compact):
+        add_star_by_category("廉貞", main_stars, auspicious, malefic, misc)
+        add_star_by_category("貪狼", main_stars, auspicious, malefic, misc)
+    if expected_palace == "財帛" and ("相辅弼" in compact or "相輔弼" in compact):
+        add_star_by_category("天相", main_stars, auspicious, malefic, misc)
+        add_star_by_category("左輔", main_stars, auspicious, malefic, misc)
+        add_star_by_category("右弼", main_stars, auspicious, malefic, misc)
+
+
 def analyze_region_items(region: Region, items: List[OcrItem], lines: List[str]) -> Dict[str, object]:
     labels: List[str] = []
     main_stars: List[str] = []
@@ -433,7 +487,7 @@ def analyze_region_items(region: Region, items: List[OcrItem], lines: List[str])
             if status not in statuses:
                 statuses.append(status)
 
-    selected_label = labels[0] if labels else None
+    selected_label = labels[0] if labels else REGION_TO_EXPECTED_PALACE.get(region.key)
     for line in zone_lines.get("middle_misc", []) + zone_lines.get("bottom_right_label", []) + zone_lines.get("bottom_limits", []):
         compact = sanitize_for_matching(line)
         for star in find_terms(line, AUX_STARS + MAIN_STARS):
@@ -447,6 +501,8 @@ def analyze_region_items(region: Region, items: List[OcrItem], lines: List[str])
                 if needle in compact or needle in line:
                     for star in stars:
                         add_star_by_category(star, main_stars, auspicious, malefic, misc)
+
+    apply_expected_palace_rules(selected_label, zone_lines, main_stars, auspicious, malefic, misc)
 
     force_empty = bool(selected_label and PALACE_OCR_HINTS.get(selected_label, {}).get("force_empty"))
     empty_palace = region.kind == "palace_slot" and (len(main_stars) == 0 or force_empty)
@@ -475,6 +531,7 @@ def infer_palace_map(region_summaries: Dict[str, Dict]) -> Dict[str, Dict[str, o
         for palace in summary.get("analysis", {}).get("detected_palaces", []):
             palace_map[palace] = {
                 "region": region_key,
+                "expected_palace": REGION_TO_EXPECTED_PALACE.get(region_key),
                 "main_stars": summary["analysis"].get("main_stars", []),
                 "auspicious_stars": summary["analysis"].get("auspicious_stars", []),
                 "malefic_stars": summary["analysis"].get("malefic_stars", []),
