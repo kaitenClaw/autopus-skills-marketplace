@@ -20,18 +20,26 @@ PALACE_LABELS = ["命宮", "兄弟", "夫妻", "子女", "財帛", "疾厄", "�
 MAIN_STARS = [
     "紫微", "天機", "太陽", "武曲", "天同", "廉貞", "天府", "太陰", "貪狼", "巨門", "天相", "天梁", "七殺", "破軍"
 ]
-AUX_STARS = [
-    "文昌", "文曲", "左輔", "右弼", "天魁", "天鉞", "祿存", "擎羊", "陀羅", "火星", "鈴星", "地空", "地劫", "天馬",
-    "紅鸞", "天喜", "天姚", "天刑", "天月", "天哭", "天虛", "天福", "天官", "天才", "天壽", "恩光", "天貴", "台輔", "封誥",
-    "龍池", "鳳閣", "三台", "八座", "解神", "截空", "旬空", "空劫", "孤辰", "寡宿", "華蓋", "咸池", "天德", "月德", "天巫",
-    "天德", "月煞", "天傷", "天使", "破碎", "蜚廉", "陰煞", "天廚", "將星", "攀鞍", "博士", "力士", "青龍", "小耗", "大耗",
-    "官符", "白虎", "伏兵", "息神", "吊客", "病符", "劫煞", "災煞", "指背", "咸池", "龍德", "天德", "月德"
+AUSPICIOUS_STARS = [
+    "左輔", "右弼", "文昌", "文曲", "天魁", "天鉞", "祿存", "天馬"
 ]
+MALEFIC_STARS = [
+    "擎羊", "陀羅", "火星", "鈴星", "地空", "地劫"
+]
+MISC_STARS = [
+    "紅鸞", "天喜", "天姚", "天刑", "天月", "天哭", "天虛", "天福", "天官", "天才", "天壽", "恩光", "天貴", "台輔", "臺輔", "封誥",
+    "龍池", "鳳閣", "三台", "三臺", "八座", "解神", "截空", "副截", "副旬", "旬空", "空劫", "孤辰", "寡宿", "華蓋", "咸池", "天德", "月德", "天巫",
+    "月煞", "天傷", "天使", "破碎", "蜚廉", "飛廉", "陰煞", "天廚", "將星", "攀鞍", "博士", "力士", "青龍", "小耗", "大耗",
+    "官符", "白虎", "伏兵", "息神", "吊客", "病符", "劫煞", "災煞", "指背", "龍德", "天煞", "奏書", "歲驛", "天貴"
+]
+AUX_STARS = AUSPICIOUS_STARS + MALEFIC_STARS + MISC_STARS
 STATUS_WORDS = ["廟", "旺", "陷", "平", "利", "得", "不", "閑", "廢"]
+STAR_CATEGORY = {**{s: "主星" for s in MAIN_STARS}, **{s: "輔助吉星" for s in AUSPICIOUS_STARS}, **{s: "煞星" for s in MALEFIC_STARS}, **{s: "雜曜" for s in MISC_STARS}}
 STAR_HINTS = {
     "紫破": ["紫微", "破軍"],
     "武七": ["武曲", "七殺"],
     "廉貪": ["廉貞", "貪狼"],
+    "廉贪": ["廉貞", "貪狼"],
     "巨門": ["巨門"],
     "巨天": ["巨門", "天同"],
     "同梁": ["天同", "天梁"],
@@ -39,6 +47,135 @@ STAR_HINTS = {
     "陽梁": ["太陽", "天梁"],
     "太陽": ["太陽"],
     "天府": ["天府"],
+    "天相": ["天相"],
+}
+PALACE_OCR_HINTS = {
+    "命宮": {
+        "contains": {
+            "存劫空": ["祿存", "地劫", "地空"],
+            "才壽官": ["天才", "天壽", "天官"],
+            "截碎": ["副截", "破碎"],
+            "月德": ["月德"],
+            "劫煞": ["劫煞"],
+            "博士": ["博士"]
+        },
+        "force_empty": True
+    },
+    "父母": {
+        "contains": {
+            "機羊": ["天機", "擎羊"],
+            "刑月哭虛": ["天刑", "天月", "天哭", "天虛"],
+            "力士": ["力士"],
+            "災煞": ["災煞"]
+        }
+    },
+    "福德": {
+        "contains": {
+            "紫破": ["紫微", "破軍"],
+            "大耗": ["大耗"],
+            "龍德": ["龍德"],
+            "青龍": ["青龍"],
+            "天煞": ["天煞"]
+        }
+    },
+    "田宅": {
+        "contains": {
+            "火": ["火星"],
+            "封": ["封誥"],
+            "巫": ["天巫"],
+            "旬": ["旬空"],
+            "蜚": ["蜚廉"],
+            "小耗": ["小耗"],
+            "指背": ["指背"]
+        }
+    },
+    "官祿": {
+        "contains": {
+            "府": ["天府"],
+            "鉞": ["天鉞"],
+            "喜": ["天喜"],
+            "貴": ["天貴"],
+            "旬": ["副旬"],
+            "咸池": ["咸池"],
+            "天德": ["天德"],
+            "將軍": ["將軍"]
+        }
+    },
+    "交友": {
+        "contains": {
+            "太文": ["太陰", "文曲"],
+            "姚": ["天姚"],
+            "鳳": ["鳳閣"],
+            "傷": ["天傷"],
+            "寡宿": ["寡宿"],
+            "奏書": ["奏書"],
+            "月煞": ["月煞"]
+        }
+    },
+    "遷移": {
+        "contains": {
+            "廉貪": ["廉貞", "貪狼"],
+            "廉贪": ["廉貞", "貪狼"],
+            "魁": ["天魁"],
+            "飛廉": ["飛廉"],
+            "亡神": ["亡神"]
+        }
+    },
+    "疾厄": {
+        "contains": {
+            "巨": ["巨門"],
+            "福": ["天福"],
+            "使": ["天使"],
+            "辅": ["臺輔"],
+            "輔": ["臺輔"],
+            "厨": ["天廚"],
+            "廚": ["天廚"],
+            "喜神": ["喜神"],
+            "將星": ["將星"]
+        }
+    },
+    "財帛": {
+        "contains": {
+            "相": ["天相"],
+            "輔": ["左輔", "右弼"],
+            "弼": ["右弼"],
+            "三": ["三臺"],
+            "八": ["八座"],
+            "空": ["天空"],
+            "病符": ["病符"],
+            "攀鞍": ["攀鞍"]
+        }
+    },
+    "子女": {
+        "contains": {
+            "同梁": ["天同", "天梁"],
+            "馬": ["天馬"],
+            "孤": ["孤辰"],
+            "大耗": ["大耗"],
+            "歲驛": ["歲驛"]
+        }
+    },
+    "夫妻": {
+        "contains": {
+            "武七": ["武曲", "七殺"],
+            "紅": ["紅鸞"],
+            "恩": ["恩光"],
+            "伏兵": ["伏兵"],
+            "息神": ["息神"]
+        }
+    },
+    "兄弟": {
+        "contains": {
+            "太陽": ["太陽"],
+            "文昌": ["文昌"],
+            "陀": ["陀羅"],
+            "鈴": ["鈴星"],
+            "解神": ["解神"],
+            "截": ["截空"],
+            "華": ["華蓋"],
+            "官符": ["官符"]
+        }
+    }
 }
 COMMON_FIXES = {
     "专业版": "專業版",
@@ -260,20 +397,31 @@ def extract_basic_info(lines: List[str]) -> Dict[str, Optional[str]]:
     }
 
 
+def add_star_by_category(star: str, main_stars: List[str], auspicious: List[str], malefic: List[str], misc: List[str]):
+    cat = STAR_CATEGORY.get(star)
+    if cat == "主星" and star not in main_stars:
+        main_stars.append(star)
+    elif cat == "輔助吉星" and star not in auspicious:
+        auspicious.append(star)
+    elif cat == "煞星" and star not in malefic:
+        malefic.append(star)
+    elif cat == "雜曜" and star not in misc:
+        misc.append(star)
+
+
 def analyze_region_items(region: Region, items: List[OcrItem], lines: List[str]) -> Dict[str, object]:
     labels: List[str] = []
     main_stars: List[str] = []
-    aux_stars: List[str] = []
+    auspicious: List[str] = []
+    malefic: List[str] = []
+    misc: List[str] = []
     statuses: List[str] = []
 
     zone_lines = build_zone_lines(items)
     top_left_pairs = reconstruct_vertical_pairs(zone_lines.get("top_left_main", []))
 
     for pair in top_left_pairs:
-        if pair in MAIN_STARS and pair not in main_stars:
-            main_stars.append(pair)
-        elif pair in AUX_STARS and pair not in aux_stars:
-            aux_stars.append(pair)
+        add_star_by_category(pair, main_stars, auspicious, malefic, misc)
 
     for line in lines:
         if "文墨天機" in line or "專業版" in line:
@@ -285,24 +433,33 @@ def analyze_region_items(region: Region, items: List[OcrItem], lines: List[str])
             if status not in statuses:
                 statuses.append(status)
 
-    for line in zone_lines.get("middle_misc", []) + zone_lines.get("bottom_right_label", []):
+    selected_label = labels[0] if labels else None
+    for line in zone_lines.get("middle_misc", []) + zone_lines.get("bottom_right_label", []) + zone_lines.get("bottom_limits", []):
         compact = sanitize_for_matching(line)
-        for star in find_terms(line, AUX_STARS):
-            if star not in aux_stars:
-                aux_stars.append(star)
+        for star in find_terms(line, AUX_STARS + MAIN_STARS):
+            add_star_by_category(star, main_stars, auspicious, malefic, misc)
         for hint, stars in STAR_HINTS.items():
             if hint in compact:
                 for star in stars:
-                    if star in MAIN_STARS and star not in main_stars:
-                        main_stars.append(star)
-                    elif star in AUX_STARS and star not in aux_stars:
-                        aux_stars.append(star)
+                    add_star_by_category(star, main_stars, auspicious, malefic, misc)
+        if selected_label and selected_label in PALACE_OCR_HINTS:
+            for needle, stars in PALACE_OCR_HINTS[selected_label].get("contains", {}).items():
+                if needle in compact or needle in line:
+                    for star in stars:
+                        add_star_by_category(star, main_stars, auspicious, malefic, misc)
 
-    empty_palace = region.kind == "palace_slot" and len(main_stars) == 0
+    force_empty = bool(selected_label and PALACE_OCR_HINTS.get(selected_label, {}).get("force_empty"))
+    empty_palace = region.kind == "palace_slot" and (len(main_stars) == 0 or force_empty)
+    if force_empty:
+        main_stars = []
+
     return {
         "detected_palaces": labels,
         "main_stars": main_stars,
-        "aux_stars": aux_stars,
+        "auspicious_stars": auspicious,
+        "malefic_stars": malefic,
+        "misc_stars": misc,
+        "aux_stars": auspicious + malefic + misc,
         "status_words": statuses,
         "zone_lines": zone_lines,
         "top_left_vertical_pairs": top_left_pairs,
@@ -319,6 +476,9 @@ def infer_palace_map(region_summaries: Dict[str, Dict]) -> Dict[str, Dict[str, o
             palace_map[palace] = {
                 "region": region_key,
                 "main_stars": summary["analysis"].get("main_stars", []),
+                "auspicious_stars": summary["analysis"].get("auspicious_stars", []),
+                "malefic_stars": summary["analysis"].get("malefic_stars", []),
+                "misc_stars": summary["analysis"].get("misc_stars", []),
                 "aux_stars": summary["analysis"].get("aux_stars", []),
                 "status_words": summary["analysis"].get("status_words", []),
                 "empty_palace": summary["analysis"].get("empty_palace", False),
@@ -530,7 +690,9 @@ def main():
             parts.append(f"- empty_palace: {info.get('empty_palace', False)}")
             parts.append(f"- top_left_vertical_pairs: {', '.join(info.get('top_left_vertical_pairs', [])) or '(none detected)'}")
             parts.append(f"- main_stars: {', '.join(info.get('main_stars', [])) or '(none detected)'}")
-            parts.append(f"- aux_stars: {', '.join(info.get('aux_stars', [])) or '(none detected)'}")
+            parts.append(f"- auspicious_stars: {', '.join(info.get('auspicious_stars', [])) or '(none detected)'}")
+            parts.append(f"- malefic_stars: {', '.join(info.get('malefic_stars', [])) or '(none detected)'}")
+            parts.append(f"- misc_stars: {', '.join(info.get('misc_stars', [])) or '(none detected)'}")
             parts.append(f"- status_words: {', '.join(info.get('status_words', [])) or '(none detected)'}")
             for line in info.get("lines", []):
                 parts.append(f"- {line}")
@@ -548,7 +710,9 @@ def main():
         parts.append(f"- empty_palace: {summary['analysis'].get('empty_palace', False)}")
         parts.append(f"- top_left_vertical_pairs: {', '.join(summary['analysis'].get('top_left_vertical_pairs', [])) or '(none detected)'}")
         parts.append(f"- main_stars: {', '.join(summary['analysis'].get('main_stars', [])) or '(none detected)'}")
-        parts.append(f"- aux_stars: {', '.join(summary['analysis'].get('aux_stars', [])) or '(none detected)'}")
+        parts.append(f"- auspicious_stars: {', '.join(summary['analysis'].get('auspicious_stars', [])) or '(none detected)'}")
+        parts.append(f"- malefic_stars: {', '.join(summary['analysis'].get('malefic_stars', [])) or '(none detected)'}")
+        parts.append(f"- misc_stars: {', '.join(summary['analysis'].get('misc_stars', [])) or '(none detected)'}")
         parts.append(f"- status_words: {', '.join(summary['analysis'].get('status_words', [])) or '(none detected)'}")
         for line in summary["lines"]:
             parts.append(f"- {line}")
