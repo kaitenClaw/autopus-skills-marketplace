@@ -78,3 +78,30 @@ Tighten per-cell field parsing for 疾厄宮 and other palaces, separating main-
 - Last-Seen: 2026-03-12
 
 ---
+
+## [LRN-20260312-004] correction
+
+**Logged**: 2026-03-12T06:38:00Z
+**Priority**: high
+**Status**: pending
+**Area**: docs
+
+### Summary
+Do not hardcode absolute palace-to-grid mapping for all charts; detect 命宮 anchor first, then derive the other 11 palaces by the fixed 12-palace order.
+
+### Details
+Alton corrected the assumption that top-left always equals 命宮. In 文墨天機 charts, the 12-palace order is fixed, but the starting palace location changes by chart. The parser must locate 命宮 first and rotate palace labels from that anchor.
+
+### Suggested Action
+Replace absolute region mapping with anchor-based rotation logic. Keep fixed cell geometry, but map palace names dynamically from detected 命宮.
+
+### Metadata
+- Source: conversation
+- Related Files: skills/ziwei-chart-parser/scripts/extract_ziwei_ocr.py
+- Tags: ziwei, layout, correction, palace-anchor
+- Pattern-Key: ziwei.dynamic-minggong-anchor
+- Recurrence-Count: 1
+- First-Seen: 2026-03-12
+- Last-Seen: 2026-03-12
+
+---

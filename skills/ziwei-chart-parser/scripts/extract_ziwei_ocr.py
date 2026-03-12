@@ -49,20 +49,21 @@ STAR_HINTS = {
     "天府": ["天府"],
     "天相": ["天相"],
 }
-REGION_TO_EXPECTED_PALACE = {
-    "top_left": "命宮",
-    "top_mid_left": "父母",
-    "top_mid_right": "福德",
-    "top_right": "田宅",
-    "mid_left_top": "兄弟",
-    "mid_right_top": "官祿",
-    "mid_left_bottom": "夫妻",
-    "mid_right_bottom": "交友",
-    "bottom_left": "子女",
-    "bottom_mid_left": "財帛",
-    "bottom_mid_right": "疾厄",
-    "bottom_right": "遷移",
-}
+PALACE_RING_ORDER = [
+    "top_left",
+    "top_mid_left",
+    "top_mid_right",
+    "top_right",
+    "mid_right_top",
+    "mid_right_bottom",
+    "bottom_right",
+    "bottom_mid_right",
+    "bottom_mid_left",
+    "bottom_left",
+    "mid_left_bottom",
+    "mid_left_top",
+]
+PALACE_SEQUENCE = ["命宮", "兄弟", "夫妻", "子女", "財帛", "疾厄", "遷移", "交友", "官祿", "田宅", "福德", "父母"]
 
 PALACE_OCR_HINTS = {
     "命宮": {
@@ -424,6 +425,28 @@ def add_star_by_category(star: str, main_stars: List[str], auspicious: List[str]
         misc.append(star)
 
 
+def infer_palace_anchor(region_summaries: Dict[str, Dict]) -> Dict[str, str]:
+    detected_region = None
+    for region_key, summary in region_summaries.items():
+        if summary.get('label') == '命宮':
+            detected_region = region_key
+            break
+        for line in summary.get('lines', []):
+            if '命宮' in line or '命宫' in line:
+                detected_region = region_key
+                break
+        if detected_region:
+            break
+    if not detected_region:
+        return {}
+    idx = PALACE_RING_ORDER.index(detected_region)
+    mapping = {}
+    for offset, palace in enumerate(PALACE_SEQUENCE):
+        region_key = PALACE_RING_ORDER[(idx + offset) % len(PALACE_RING_ORDER)]
+        mapping[region_key] = palace
+    return mapping
+
+
 def apply_expected_palace_rules(expected_palace: Optional[str], zone_lines: Dict[str, List[str]], main_stars: List[str], auspicious: List[str], malefic: List[str], misc: List[str]):
     if not expected_palace:
         return
@@ -463,7 +486,7 @@ def apply_expected_palace_rules(expected_palace: Optional[str], zone_lines: Dict
         add_star_by_category("右弼", main_stars, auspicious, malefic, misc)
 
 
-def analyze_region_items(region: Region, items: List[OcrItem], lines: List[str]) -> Dict[str, object]:
+def analyze_region_items(region: Region, items: List[OcrItem], lines: List[str], expected_palace: Optional[str] = None) -> Dict[str, object]:
     labels: List[str] = []
     main_stars: List[str] = []
     auspicious: List[str] = []
@@ -487,7 +510,7 @@ def analyze_region_items(region: Region, items: List[OcrItem], lines: List[str])
             if status not in statuses:
                 statuses.append(status)
 
-    selected_label = labels[0] if labels else REGION_TO_EXPECTED_PALACE.get(region.key)
+    selected_label = labels[0] if labels else expected_palace
     for line in zone_lines.get("middle_misc", []) + zone_lines.get("bottom_right_label", []) + zone_lines.get("bottom_limits", []):
         compact = sanitize_for_matching(line)
         for star in find_terms(line, AUX_STARS + MAIN_STARS):
@@ -531,7 +554,7 @@ def infer_palace_map(region_summaries: Dict[str, Dict]) -> Dict[str, Dict[str, o
         for palace in summary.get("analysis", {}).get("detected_palaces", []):
             palace_map[palace] = {
                 "region": region_key,
-                "expected_palace": REGION_TO_EXPECTED_PALACE.get(region_key),
+                "expected_palace": summary.get("expected_palace"),
                 "main_stars": summary["analysis"].get("main_stars", []),
                 "auspicious_stars": summary["analysis"].get("auspicious_stars", []),
                 "malefic_stars": summary["analysis"].get("malefic_stars", []),
@@ -703,18 +726,34 @@ def main():
         for item in r_items:
             setattr(item, "subzone", relative_zone(region, item))
 
-    summaries: Dict[str, Dict] = {}
+    pre_summaries: Dict[str, Dict] = {}
     for region in regions:
         r_items = region_items.get(region.key, [])
         lines = [" ".join(piece.text for piece in line) for line in group_lines(r_items)]
-        analysis = analyze_region_items(region, r_items, lines)
-        summaries[region.key] = {
+        pre_summaries[region.key] = {
             "kind": region.kind,
             "bounds": {"left": region.left, "top": region.top, "right": region.right, "bottom": region.bottom},
             "label": pick_label(lines),
             "line_count": len(lines),
             "lines": lines,
+        }
+
+    anchor_map = infer_palace_anchor(pre_summaries)
+
+    summaries: Dict[str, Dict] = {}
+    for region in regions:
+        r_items = region_items.get(region.key, [])
+        lines = pre_summaries[region.key]["lines"]
+        expected_palace = anchor_map.get(region.key)
+        analysis = analyze_region_items(region, r_items, lines, expected_palace=expected_palace)
+        summaries[region.key] = {
+            "kind": region.kind,
+            "bounds": {"left": region.left, "top": region.top, "right": region.right, "bottom": region.bottom},
+            "label": pre_summaries[region.key]["label"] or expected_palace,
+            "line_count": len(lines),
+            "lines": lines,
             "analysis": analysis,
+            "expected_palace": expected_palace,
         }
 
     basic_info = extract_basic_info(summaries.get("center", {}).get("lines", []))
@@ -763,6 +802,8 @@ def main():
         parts.append(f"## {region.key} ({region.kind})")
         if summary.get("label"):
             parts.append(f"- detected_label: {summary['label']}")
+        if summary.get("expected_palace"):
+            parts.append(f"- expected_palace: {summary['expected_palace']}")
         parts.append(f"- bounds_px: {summary['bounds']}")
         parts.append(f"- empty_palace: {summary['analysis'].get('empty_palace', False)}")
         parts.append(f"- top_left_vertical_pairs: {', '.join(summary['analysis'].get('top_left_vertical_pairs', [])) or '(none detected)'}")
