@@ -19,6 +19,7 @@ Inside that case folder, the extractor writes three core data files:
    - `palace_map`: detected palace labels mapped to likely region + stars + confidence
    - `regions`: layout buckets keyed by position (`top_left`, `center`, `timeline`, etc.) with `main_stars`, `aux_stars`, `status_words`
    - `ocr_items`: every OCR token with confidence score and pixel coordinates
+   - Final app-facing output should be normalized into a Traditional Chinese schema such as `基本資料`, `十二宮`, and `宮位關係`
 
 2. `*.summary.md`
    - Human-readable region-by-region dump
@@ -29,6 +30,13 @@ Inside that case folder, the extractor writes three core data files:
    - `regions` table: bounding box + merged text blob per region + detected stars/statuses
    - `palaces` table: detected palace label -> region -> likely stars -> confidence
    - `ocr_items` table: raw text items with region assignment and coordinates
+
+## Ground truth
+
+Store manually verified charts under `references/ground-truth/`.
+Use them as regression baselines when improving OCR, layout parsing, or Ziwei rules.
+Current stored example:
+- `references/ground-truth/alton-test-chart-optimized.json`
 
 ## Region map
 

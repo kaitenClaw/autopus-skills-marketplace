@@ -22,10 +22,16 @@ Run OCR first. Do not guess star names, palace labels, or chart content from the
    - center / header / timeline crops
    - manifest.json
 5. Read the generated `*.summary.md` first.
-6. Use `basic_info`, `palace_map`, `main_stars`, and `aux_stars` from the JSON/summary as the analysis source.
-7. If a reference report exists, compare it:
+6. Prefer a structured Traditional Chinese schema for final output:
+   - `基本資料`
+   - `十二宮`
+   - `宮位關係`
+   - nested `星曜 -> 主星 / 輔助吉星 / 煞星 / 雜曜`
+7. Use the stored ground truth reference when calibrating or regression-testing:
+   - `skills/ziwei-chart-parser/references/ground-truth/alton-test-chart-optimized.json`
+8. If a reference report exists, compare it:
    - `python skills/ziwei-chart-parser/scripts/compare_reference_report.py <parsed-json> <report-text-file>`
-8. Only then explain the chart in simple language.
+9. Only then explain the chart in simple language.
 
 ## Required workflow for every chart image
 
@@ -40,6 +46,7 @@ Run OCR first. Do not guess star names, palace labels, or chart content from the
    - If needed, query the SQLite file for exact tokens and coordinates.
 4. **Cross-check**
    - If the user provides a reference report or another system's output, compare star/palace claims before finalizing.
+   - If a stored ground truth JSON exists for the chart/person, treat it as the regression baseline and note mismatches explicitly.
 5. **Explain**
    - Use plain Cantonese / plain Chinese.
    - Separate:
