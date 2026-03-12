@@ -185,6 +185,47 @@ def pick_label(lines: List[str]) -> Optional[str]:
     return labels[0] if labels else None
 
 
+def chinese_only(text: str) -> str:
+    return "".join(ch for ch in sanitize_for_matching(text) if "\u4e00" <= ch <= "\u9fff")
+
+
+def relative_zone(region: Region, item: OcrItem) -> str:
+    if region.kind != "palace_slot":
+        return "full"
+    rx = (item.cx - region.left) / max(region.right - region.left, 1)
+    ry = (item.cy - region.top) / max(region.bottom - region.top, 1)
+    if rx <= 0.52 and ry <= 0.40:
+        return "top_left_main"
+    if ry >= 0.66:
+        return "bottom_limits"
+    if rx >= 0.60 and ry >= 0.52:
+        return "bottom_right_label"
+    return "middle_misc"
+
+
+def build_zone_lines(items: List[OcrItem]) -> Dict[str, List[str]]:
+    bucket: Dict[str, List[OcrItem]] = {}
+    for item in items:
+        bucket.setdefault(getattr(item, "subzone", "middle_misc"), []).append(item)
+    out: Dict[str, List[str]] = {}
+    for zone, z_items in bucket.items():
+        out[zone] = [" ".join(piece.text for piece in line) for line in group_lines(z_items)]
+    return out
+
+
+def reconstruct_vertical_pairs(zone_lines: List[str]) -> List[str]:
+    if len(zone_lines) < 2:
+        return []
+    top = chinese_only(zone_lines[0])
+    bottom = chinese_only(zone_lines[1])
+    pairs: List[str] = []
+    for a, b in zip(top, bottom):
+        pair = a + b
+        if pair not in pairs:
+            pairs.append(pair)
+    return pairs
+
+
 def extract_basic_info(lines: List[str]) -> Dict[str, Optional[str]]:
     blob = "\n".join(lines)
     compact = sanitize_for_matching(blob)
@@ -219,37 +260,53 @@ def extract_basic_info(lines: List[str]) -> Dict[str, Optional[str]]:
     }
 
 
-def analyze_region_lines(lines: List[str]) -> Dict[str, object]:
+def analyze_region_items(region: Region, items: List[OcrItem], lines: List[str]) -> Dict[str, object]:
     labels: List[str] = []
     main_stars: List[str] = []
     aux_stars: List[str] = []
     statuses: List[str] = []
+
+    zone_lines = build_zone_lines(items)
+    top_left_pairs = reconstruct_vertical_pairs(zone_lines.get("top_left_main", []))
+
+    for pair in top_left_pairs:
+        if pair in MAIN_STARS and pair not in main_stars:
+            main_stars.append(pair)
+        elif pair in AUX_STARS and pair not in aux_stars:
+            aux_stars.append(pair)
+
     for line in lines:
         if "文墨天機" in line or "專業版" in line:
             continue
-        compact = sanitize_for_matching(line)
         for label in find_terms(line, PALACE_LABELS):
             if label not in labels:
                 labels.append(label)
-        for star in find_terms(line, MAIN_STARS):
-            if star not in main_stars:
-                main_stars.append(star)
-        for hint, stars in STAR_HINTS.items():
-            if hint in compact:
-                for star in stars:
-                    if star not in main_stars:
-                        main_stars.append(star)
-        for star in find_terms(line, AUX_STARS):
-            if star not in aux_stars:
-                aux_stars.append(star)
         for status in find_terms(line, STATUS_WORDS):
             if status not in statuses:
                 statuses.append(status)
+
+    for line in zone_lines.get("middle_misc", []) + zone_lines.get("bottom_right_label", []):
+        compact = sanitize_for_matching(line)
+        for star in find_terms(line, AUX_STARS):
+            if star not in aux_stars:
+                aux_stars.append(star)
+        for hint, stars in STAR_HINTS.items():
+            if hint in compact:
+                for star in stars:
+                    if star in MAIN_STARS and star not in main_stars:
+                        main_stars.append(star)
+                    elif star in AUX_STARS and star not in aux_stars:
+                        aux_stars.append(star)
+
+    empty_palace = region.kind == "palace_slot" and len(main_stars) == 0
     return {
         "detected_palaces": labels,
         "main_stars": main_stars,
         "aux_stars": aux_stars,
         "status_words": statuses,
+        "zone_lines": zone_lines,
+        "top_left_vertical_pairs": top_left_pairs,
+        "empty_palace": empty_palace,
     }
 
 
@@ -264,8 +321,10 @@ def infer_palace_map(region_summaries: Dict[str, Dict]) -> Dict[str, Dict[str, o
                 "main_stars": summary["analysis"].get("main_stars", []),
                 "aux_stars": summary["analysis"].get("aux_stars", []),
                 "status_words": summary["analysis"].get("status_words", []),
+                "empty_palace": summary["analysis"].get("empty_palace", False),
+                "top_left_vertical_pairs": summary["analysis"].get("top_left_vertical_pairs", []),
                 "lines": summary.get("lines", []),
-                "confidence": "medium" if summary["analysis"].get("main_stars") else "low",
+                "confidence": "medium" if summary["analysis"].get("main_stars") or summary["analysis"].get("top_left_vertical_pairs") else "low",
             }
     return palace_map
 
@@ -416,14 +475,22 @@ def main():
         )
 
     region_items: Dict[str, List[OcrItem]] = {}
+    region_lookup = {region.key: region for region in regions}
     for item in items:
         region_items.setdefault(item.region, []).append(item)
+
+    for region_key, r_items in region_items.items():
+        region = region_lookup.get(region_key)
+        if not region:
+            continue
+        for item in r_items:
+            setattr(item, "subzone", relative_zone(region, item))
 
     summaries: Dict[str, Dict] = {}
     for region in regions:
         r_items = region_items.get(region.key, [])
         lines = [" ".join(piece.text for piece in line) for line in group_lines(r_items)]
-        analysis = analyze_region_lines(lines)
+        analysis = analyze_region_items(region, r_items, lines)
         summaries[region.key] = {
             "kind": region.kind,
             "bounds": {"left": region.left, "top": region.top, "right": region.right, "bottom": region.bottom},
@@ -460,6 +527,8 @@ def main():
             parts.append(f"### {palace}")
             parts.append(f"- region: {info['region']}")
             parts.append(f"- confidence: {info['confidence']}")
+            parts.append(f"- empty_palace: {info.get('empty_palace', False)}")
+            parts.append(f"- top_left_vertical_pairs: {', '.join(info.get('top_left_vertical_pairs', [])) or '(none detected)'}")
             parts.append(f"- main_stars: {', '.join(info.get('main_stars', [])) or '(none detected)'}")
             parts.append(f"- aux_stars: {', '.join(info.get('aux_stars', [])) or '(none detected)'}")
             parts.append(f"- status_words: {', '.join(info.get('status_words', [])) or '(none detected)'}")
@@ -476,6 +545,8 @@ def main():
         if summary.get("label"):
             parts.append(f"- detected_label: {summary['label']}")
         parts.append(f"- bounds_px: {summary['bounds']}")
+        parts.append(f"- empty_palace: {summary['analysis'].get('empty_palace', False)}")
+        parts.append(f"- top_left_vertical_pairs: {', '.join(summary['analysis'].get('top_left_vertical_pairs', [])) or '(none detected)'}")
         parts.append(f"- main_stars: {', '.join(summary['analysis'].get('main_stars', [])) or '(none detected)'}")
         parts.append(f"- aux_stars: {', '.join(summary['analysis'].get('aux_stars', [])) or '(none detected)'}")
         parts.append(f"- status_words: {', '.join(summary['analysis'].get('status_words', [])) or '(none detected)'}")

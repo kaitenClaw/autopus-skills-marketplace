@@ -24,3 +24,57 @@ Maintain and improve `skills/ziwei-chart-parser/`; prefer structured `basic_info
 - Last-Seen: 2026-03-12
 
 ---
+
+## [LRN-20260312-002] correction
+
+**Logged**: 2026-03-11T17:21:00Z
+**Priority**: high
+**Status**: pending
+**Area**: docs
+
+### Summary
+For Ziwei chart reading, a palace may be 無主星 even when multiple secondary stars are present; do not force a main-star pair from nearby OCR fragments.
+
+### Details
+Alton corrected the command interpretation for the top-left 命宮: it has no fourteen main stars and instead contains 祿存、地劫、地空. The correct reading pattern is to distinguish 主星 absence from secondary-star presence.
+
+### Suggested Action
+Update future chart interpretations to explicitly allow 無主星 palaces and treat nearby fragments as neighboring palaces unless the crop clearly shows a main-star pair.
+
+### Metadata
+- Source: conversation
+- Related Files: skills/ziwei-chart-parser/scripts/extract_ziwei_ocr.py
+- Tags: ziwei, correction, palace-reading, no-main-star
+- Pattern-Key: ziwei.allow-empty-main-star-palace
+- Recurrence-Count: 1
+- First-Seen: 2026-03-12
+- Last-Seen: 2026-03-12
+
+---
+
+## [LRN-20260312-003] correction
+
+**Logged**: 2026-03-12T00:20:00Z
+**Priority**: high
+**Status**: pending
+**Area**: docs
+
+### Summary
+For Alton's chart, 疾厄宮 should be read as 巨門、天福 rather than 巨門、天同.
+
+### Details
+Current OCR/parser heuristics overfit the fragment `巨天...` and incorrectly resolved the second star as 天同. User correction indicates the correct reading is 巨門、天福 for this palace, highlighting the need to distinguish main-star area from nearby auxiliary-star text and to avoid naive substring expansion.
+
+### Suggested Action
+Tighten per-cell field parsing for 疾厄宮 and other palaces, separating main-star zone from auxiliary-star zone before dictionary matching.
+
+### Metadata
+- Source: conversation
+- Related Files: skills/ziwei-chart-parser/scripts/extract_ziwei_ocr.py
+- Tags: ziwei, correction,疾厄宮, main-star-parsing
+- Pattern-Key: ziwei.separate-main-vs-aux-zones
+- Recurrence-Count: 1
+- First-Seen: 2026-03-12
+- Last-Seen: 2026-03-12
+
+---

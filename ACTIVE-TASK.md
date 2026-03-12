@@ -3,7 +3,7 @@
 **Status**: 🟡 IN PROGRESS
 **Date**: 2026-03-11
 **Goal**: Build a reliable workflow that OCR-extracts 文墨天機 / 紫微斗數 chart screenshots, organizes text by position, and only then explains the chart in plain language.
-**Next Checkpoint**: Finish skill creation, test extractor on current chart image, and switch future chart reads to OCR-first mode.
+**Next Checkpoint**: Upgrade parser to understand per-cell format, especially that each palace's top-left area is the main-star zone and main stars are read as paired top/bottom characters (e.g. 祿存、地劫). Then retest against Alton's chart until extraction is strong enough for full structured analysis.
 
 ---
 
